@@ -6,22 +6,52 @@ This is a list of problems that impact ReterminateVT or other components on a VT
 
      It modifies the files in the temporary initrd build location, but this is still not "clean". A better solution will have to be the upstream scripts adding the fallbacks to start recinit, but distributions will have to actually ship with ReterminateVT.
 
+
+
 - https://github.com/cage-kiosk/cage/pull/470
   Cage / "Add cage clone mode"
 
     Cage currently doesn't have a clone-mode option. 
     Currently ReterminateVT uses Kanshi to enforce clone-mode, but that requires Kanshi to be running on the WAYLAND_DISPLAY and it also requires Kanshi to be in the initrd.
 
+    Might possibly be fixed by https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/5428
+    (And then Cage would need to use it)
+
+
+
 - https://github.com/cage-kiosk/cage/issues/540 / https://gitlab.freedesktop.org/wlroots/wlroots/-/issues/3839
   Handle simpledrm going away. Even if it means crashing
-  If wlroots is using simpledrm, and simpledrm is replaced, wlroots stays running, but nothing displays.
+
+    If wlroots is using simpledrm, and simpledrm is replaced, wlroots stays running, but nothing displays.
 
     This is a wlroots issue, but it impacts many other display servers, other than kwin which recently supports swapping the primary GPU.
 
     The issue is that if the primary GPU driver doesn't start in time, simpledrm is /dev/dri/card0. When the next driver loads, /dev/dri/card0 goes away.
     When /dev/dri/card0 gets removed, many display servers, including Cage, either crash or the display pauses. Cage doesn't crash, but pauses, which is annoying, as if did crash, it would be better, so (U)vTTY-frontend could just rehandle respawning Cage.
 
+    Kwin fixed it, but kwin is probably far too large of a dependency for ReterminateVT to use, it's sticking with Cage.
+
     This is more based on a report from 2024 an AMD GPU dev https://github.com/systemd/systemd/issues/32509 though.
+    Since 2024, the reports on this have seemed to have dropped, maybe this is somehow rare now.
+
+    As a workaround though, users can press Ctrl+Alt+Shift+Esc two times in .75 seconds, and vtty-seatmanager will restart the active vTTY frontend. If vtty-seatmanager is the "display manager" that is.
+
+
+
+- https://gitlab.freedesktop.org/wlroots/wlroots/-/work_items/4040
+  Wlroots fails to span to virtio and qxl GPUs
+
+    This one is sort of not as critical, but if there are multiple GPUs of different types that don't support _something_
+    then Cage fails to span to it
+
+    Since the (U)vTTY frontends all try to enforce clone-mode across all devices, this might be a paper cut to some users
+
+    It's some virtual GPU drivers mostly that cause the problem in testing.
+    What is odd is that it does not occur across 7 bochs cards.
+    but it DOES occur where it can't span to QXL and Virtio cards, which should be better.
+    Is it the fact that they are missing some DRI PRIME feature?
+
+
 
 - https://github.com/systemd/systemd/issues/42509
   systemd / "Seats seem to always be CanGraphical, even with no DRM or Framebuffer devices"
@@ -35,6 +65,8 @@ This is a list of problems that impact ReterminateVT or other components on a VT
 
     Perhaps display managers should determine if the seat has graphical devices on it, instead of just relying on CanGraphical, as CanGraphical seems like it is always going to return true on any seat.
 
+    This is more of an issue if a display manager tries to start a session on seat-vtty, and logs errors to the journal.
+
 
 
 - https://bugs.kde.org/show_bug.cgi?id=466178
@@ -43,6 +75,10 @@ This is a list of problems that impact ReterminateVT or other components on a VT
     This one does not impact ReterminateVT at all, but it is a papercut I discovered
 
     When kwin fails to start kscreenlocker, it displays a very large message instructing the user to switch to a VT, run a loginctl command, and then, informs the user to switch back to their session with Ctrl+Alt+F<Current_VTNr>, of which, on a VT-less system/seat is 0. So it tells the user to press Ctrl+Alt+F0, which makes no sense, as there is no F0 key.
+
+    It queries the VTNr attribute, to tell the user what key to press, but VTNr is 0 on VT-less seats.
+
+
 
 - https://github.com/systemd/systemd/issues/42090
   systemd / "Papercuts with logind's SwitchTo() method on VT-less seats"
@@ -53,12 +89,14 @@ This is a list of problems that impact ReterminateVT or other components on a VT
     Also the documentation says that "SwitchTo() switches to the session on the virtual terminal vtnr" which is wrong as it works for VT-less seats, it might have the above papercuts, but it works on VT-less seats, and the docs could use a tweak here.
 
     ReterminateVT, instead of using SwitchTo() just uses ActivateSession() based on the order of the array returned by ListSessions() when cycling through sessions with the logind SecureAttentionKey signal.
-  
+
+
+
 - https://github.com/systemd/systemd/issues/42247
   systemd / "Allow display managers to start sessions in background on non-VT seats"
 
     This does not impact ReterminateVT, and was not reported by me. But I saw it, and noticed it, and am now documenting it here.
-    It seems the GDM devs want a way to start a session, and then switch to it
+    It seems the GDM devs want a way to start a session, and then switch to it.
     They want to do some animations in the greeter, before they instantly switch to the started session it seems.
 
     
