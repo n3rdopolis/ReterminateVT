@@ -75,6 +75,9 @@ vtty-seatmanager
 
   If a user logs out of one of the instances, and Ctrl+Alt+Shift+Esc is pressed, it finds a free instance, allowing the user to log in
 
+  If a user presses Ctrl+Alt+Shift+Esc twice within .75 seconds, the current vTTY frontend is restarted. This is for if cage hangs for some reason.
+     (there is a cooldown, where this is only allowed every 30 seconds)
+
   When NAutoVTs is hit (6 sessions by default), further presses of Ctrl+Alt+Shift+Esc cycles through running sessions.
 
   To switch between sessions with less than 6, users can switch with Ctrl+Alt+F(x), just like switching with VTs. Most Display Servers handle this on seats without VTs.
