@@ -42,14 +42,14 @@ This is a list of problems that impact ReterminateVT or other components on a VT
   Wlroots fails to span to virtio and qxl GPUs
 
     This one is sort of not as critical, but if there are multiple GPUs of different types that don't support _something_
-    then Cage fails to span to it
+    then Cage fails to span to it.
 
-    Since the (U)vTTY frontends all try to enforce clone-mode across all devices, this might be a paper cut to some users
+    Not sure what it is, it could be some DRI PRIME feature (in the driver) or something, It happens with multiple virtual GPUs, but it could also happen with real hardware possibly. Most likely untested Displaylink, if it is real hardware.
 
-    It's some virtual GPU drivers mostly that cause the problem in testing.
-    What is odd is that it does not occur across 7 bochs cards.
-    but it DOES occur where it can't span to QXL and Virtio cards, which should be better.
-    Is it the fact that they are missing some DRI PRIME feature?
+    Since the (U)vTTY frontends all try to enforce clone-mode across all devices, this might be a paper cut to some users.
+
+    It's some virtual GPU drivers mostly that cause the problem in testing. Not sure of real hardware, which is the main concern.
+    What is odd is that it does not occur across 7 bochs (vga), but it DOES occur where it can't span to QXL and Virtio cards.
 
 
 
@@ -98,5 +98,3 @@ This is a list of problems that impact ReterminateVT or other components on a VT
     This does not impact ReterminateVT, and was not reported by me. But I saw it, and noticed it, and am now documenting it here.
     It seems the GDM devs want a way to start a session, and then switch to it.
     They want to do some animations in the greeter, before they instantly switch to the started session it seems.
-
-    
