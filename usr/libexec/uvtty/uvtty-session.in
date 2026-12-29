@@ -18,13 +18,6 @@
 
 function UvTTYSessionMain
 {
-  export XDG_CURRENT_DESKTOP=UvTTY
-  export WLR_BACKENDS=libinput,drm
-  export WLR_RENDERER_ALLOW_SOFTWARE=1
-  export WLR_RENDERER=pixman
-  export WLR_NO_HARDWARE_CURSORS=1
-  export WLR_LIBINPUT_NO_DEVICES=1
-
   UvTTYName="${XDG_SEAT}-${XDG_SESSION_ID}"
 
   #Make the proxy folder
@@ -33,7 +26,7 @@ function UvTTYSessionMain
   #Fall back if the seat name pushes the name longer than a the max file name length
   if [[ ${#UvTTYName} -ge 255 ]]
   then
-    UvTTYName=$RANDOM
+    UvTTYName="$RANDOM-${XDG_SESSION_ID}"
   fi
   export UvTTYName=$UvTTYName
 

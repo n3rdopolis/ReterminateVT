@@ -124,6 +124,12 @@ function UvTTYFrontendMain
     export XKB_DEFAULT_VARIANT=$XKBVARIANT
     export XKB_DEFAULT_OPTIONS=$XKBOPTIONS
 
+    export WLR_BACKENDS=libinput,drm
+    export WLR_RENDERER_ALLOW_SOFTWARE=1
+    export WLR_RENDERER=pixman
+    export WLR_NO_HARDWARE_CURSORS=1
+    export WLR_LIBINPUT_NO_DEVICES=1
+
     UvTTYAccessibleMode=0
     if [[ -e "@sysconfdir@/vtty/accessiblemode" ]]
     then
