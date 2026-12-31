@@ -20,7 +20,9 @@
 
 function IsSessionActive
 {
-  SessionActiveData=($(busctl get-property org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session Active))
+  SessionPathArray=($(busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager GetSession "s" $XDG_SESSION_ID))
+  SessionPath="${SessionPathArray[1]//\"/}"
+  SessionActiveData=($(busctl get-property org.freedesktop.login1 $SessionPath org.freedesktop.login1.Session Active))
   if [[ ${SessionActiveData[1]} == true ]]
   then
     return 0

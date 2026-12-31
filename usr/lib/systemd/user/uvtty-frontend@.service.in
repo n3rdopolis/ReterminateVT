@@ -1,0 +1,20 @@
+[Unit]
+Description=Graphical terminal for UvTTY for instance %i
+
+After=uvtty-backend@.service
+StartLimitIntervalSec=30
+StartLimitBurst=3
+
+BindsTo=uvtty-backend@.service
+
+ConditionPathExists=!%t/uvtty/%i/uvttylaunchinhibit
+
+[Service]
+ExecStart="@libexecdir@/uvtty/uvtty-frontend" "%i"
+
+Restart=on-failure
+RestartSec=0
+
+Type=simple
+
+[Install]

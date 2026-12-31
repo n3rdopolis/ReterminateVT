@@ -37,8 +37,14 @@ function UvTTYSessionMain
   fi
   mkfifo -m 600 "$XDG_RUNTIME_DIR/uvtty/$UvTTYName/ptycommandproxy"
 
-  "@libexecdir@/uvtty/uvtty-frontend" "$UvTTYName" &
-  "@libexecdir@/uvtty/uvtty-backend" "$UvTTYName"
+  systemctl --user start uvtty-frontend@"$UvTTYName".service --wait
+  Result=$?
+  if [[ $Result != 0 ]]
+  then
+    echo "uvtty-frontend failed to start"
+    exit 1
+  fi
+
   exit
 }
 

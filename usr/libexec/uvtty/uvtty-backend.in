@@ -99,6 +99,7 @@ function UvTTYBackendMain
   #Exit when the job stops
   trap 'if [[ ! -e /proc/$SOCATPID ]]; then rm $XDG_RUNTIME_DIR/uvtty/$UvTTYName/socatproxy &>/dev/null; rm $XDG_RUNTIME_DIR/uvtty/$UvTTYName/ptycommandproxy &>/dev/null; exit; fi' SIGCHLD
 
+  systemd-notify --ready &> /dev/null
   #Accept commands from the connection to manage the PTY (currently only the size)
   while [ 1 ]
   do

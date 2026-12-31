@@ -1,0 +1,18 @@
+[Unit]
+Description=Session proxy runner for UvTTY for instance %i
+Before=uvtty-frontend@.service
+
+[Service]
+Restart=on-failure
+RestartSec=0
+
+ExecStart="@libexecdir@/uvtty/uvtty-backend" "%i"
+Type=notify
+NotifyAccess=all
+
+IgnoreSIGPIPE=false
+SendSIGHUP=true
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

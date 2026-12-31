@@ -11,6 +11,12 @@ option(
 )
 
 option(
+  'systemduserunitdir',
+  type: 'string',
+  description: 'systemd user unit directory',
+)
+
+option(
   'sysusersdir',
   type: 'string',
   description: 'systemd-sysusers directory',

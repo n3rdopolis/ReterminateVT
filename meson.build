@@ -42,6 +42,19 @@ if systemdsystemunitdir == ''
 endif
 conf_data.set('systemdsystemunitdir', systemdsystemunitdir)
 
+systemduserunitdir = get_option('systemduserunitdir')
+if systemduserunitdir == ''
+  systemd_dep = dependency(
+    'systemd',
+    required: true,
+  )
+  systemduserunitdir = systemd_dep.get_variable(
+    pkgconfig: 'systemduserunitdir',
+    pkgconfig_define: ['prefix', get_option('prefix')],
+  )
+endif
+conf_data.set('systemduserunitdir', systemduserunitdir)
+
 sysusersdir = get_option('sysusersdir')
 if sysusersdir == ''
   systemd_dep = dependency(
@@ -219,7 +232,7 @@ if dracut.enabled()
   endforeach
 endif
 
-service_files = [
+system_service_files = [
   'recinit-emergency.service',
   'recinit-rescue.service',
   'vtty-frontend@.service',
@@ -227,10 +240,10 @@ service_files = [
   'vtty-seatmanager.service',
 ]
 
-foreach service_file : service_files
+foreach system_service_file : system_service_files
   configure_file(
-    input: 'usr/lib/systemd/system' / service_file + '.in',
-    output: service_file,
+    input: 'usr/lib/systemd/system' / system_service_file + '.in',
+    output: system_service_file,
     configuration: conf_data,
     build_subdir: 'usr_lib_systemd_system',
     install_dir: systemdsystemunitdir,
@@ -248,6 +261,21 @@ systemd_target_links = [
     'services': [ 'recinit-rescue' ],
   },
 ]
+
+user_service_files = [
+  'uvtty-frontend@.service',
+  'uvtty-backend@.service',
+]
+
+foreach user_service_file : user_service_files
+  configure_file(
+    input: 'usr/lib/systemd/user' / user_service_file + '.in',
+    output: user_service_file,
+    configuration: conf_data,
+    build_subdir: 'usr_lib_systemd_user',
+    install_dir: systemduserunitdir,
+  )
+endforeach
 
 # From Plymouth's systemd-units/meson.build
 #Install the emergency/rescue service .wants files
