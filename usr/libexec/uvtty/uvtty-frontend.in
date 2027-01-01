@@ -33,8 +33,6 @@ function IsSessionActive
 
 function UvTTYFrontendMain
 {
-  set -m
-
   export UvTTYName="$1"
   if [[ -z $UvTTYName ]]
   then
@@ -51,167 +49,131 @@ function UvTTYFrontendMain
     SLEEPCMD="/bin/sleep"
   fi
 
-  LoopStartTime=$EPOCHSECONDS
-  AttemptItr=0
-  while ((AttemptItr < 5))
+  #Prefer the user's .config/uvtty/footkiosk.conf if it exists
+  if [[ -e "$HOME/.config/uvtty/footkiosk.conf" ]]
+  then
+    FOOT_CONFIG_FILE="$HOME/.config/uvtty/footkiosk.conf"
+  else
+    FOOT_CONFIG_FILE="@sysconfdir@/vtty/footkiosk.conf"
+  fi
+
+  #Get the keyboard layout from /etc/vconsole.conf or .config
+  #Existing keymaps, options, variants, and models only have numbers, letters, hyphens, underscores and colons.
+  XKBLAYOUT=""
+  XKBMODEL=""
+  XKBVARIANT=""
+  XKBOPTIONS=""
+
+  #Prefer the user's .config/uvtty/vconsole.conf if it exists
+  if [[ -e "$HOME/.config/uvtty/vconsole.conf" ]]
+  then
+    VCONSOLE_CONFIG_FILE="$HOME/.config/uvtty/vconsole.conf"
+  else
+    VCONSOLE_CONFIG_FILE="/etc/vconsole.conf"
+  fi
+
+  while read -r LINE
   do
-    if [[ -e "$XDG_RUNTIME_DIR/uvtty/$UvTTYName/uvttysuspend" ]]
+    LINE=$(echo $LINE | sed 's/[^,#=:a-zA-Z0-9_-]//g' | awk -F '#' '{print $1}')
+    Name=$(echo "$LINE" | awk -F '=' '{print $1}')
+    Value=$(echo "$LINE" | awk -F '=' '{print $2}')
+
+    if [[ ! -z $Value ]]
     then
-      AttemptItr=0
-      read WAITPID < "$XDG_RUNTIME_DIR/uvtty/$UvTTYName/uvttysuspend"
-      tail --follow=name "$XDG_RUNTIME_DIR/uvtty/$UvTTYName/uvttysuspend" --pid $WAITPID &> /dev/null
-      rm "$XDG_RUNTIME_DIR/uvtty/$UvTTYName/uvttysuspend" &> /dev/null
+      export "$Name"="$Value"
     fi
+  done < "$VCONSOLE_CONFIG_FILE"
 
-    #Prefer the user's .config/uvtty/footkiosk.conf if it exists
-    if [[ -e "$HOME/.config/uvtty/footkiosk.conf" ]]
+  #Allow kernel command line options vconsole.xkblayout=, vconsole.xkbmodel=, vconsole.xkbvariant=, and vconsole.xkboptions= to take precidence
+  readarray -d " " KernelCommandLineOptions < /proc/cmdline
+  for KernelCommandLineOption in "${KernelCommandLineOptions[@]}"
+  do
+    if [[ $KernelCommandLineOption == vconsole.xkblayout=* ]]
     then
-      FOOT_CONFIG_FILE="$HOME/.config/uvtty/footkiosk.conf"
-    else
-      FOOT_CONFIG_FILE="@sysconfdir@/vtty/footkiosk.conf"
-    fi
+      XKBLAYOUT=${KernelCommandLineOption/vconsole.xkblayout=/}
 
-    #Get the keyboard layout from /etc/vconsole.conf or .config
-    #Existing keymaps, options, variants, and models only have numbers, letters, hyphens, underscores and colons.
-    XKBLAYOUT=""
-    XKBMODEL=""
-    XKBVARIANT=""
-    XKBOPTIONS=""
-
-    #Prefer the user's .config/uvtty/vconsole.conf if it exists
-    if [[ -e "$HOME/.config/uvtty/vconsole.conf" ]]
+    elif [[ $KernelCommandLineOption == vconsole.xkbmodel=* ]]
     then
-      VCONSOLE_CONFIG_FILE="$HOME/.config/uvtty/vconsole.conf"
-    else
-      VCONSOLE_CONFIG_FILE="/etc/vconsole.conf"
-    fi
+      XKBMODEL=${KernelCommandLineOption/vconsole.xkbmodel=/}
 
-    while read -r LINE
-    do
-      LINE=$(echo $LINE | sed 's/[^,#=:a-zA-Z0-9_-]//g' | awk -F '#' '{print $1}')
-      Name=$(echo "$LINE" | awk -F '=' '{print $1}')
-      Value=$(echo "$LINE" | awk -F '=' '{print $2}')
-
-      if [[ ! -z $Value ]]
-      then
-        export "$Name"="$Value"
-      fi
-    done < "$VCONSOLE_CONFIG_FILE"
-
-    #Allow kernel command line options vconsole.xkblayout=, vconsole.xkbmodel=, vconsole.xkbvariant=, and vconsole.xkboptions= to take precidence
-    readarray -d " " KernelCommandLineOptions < /proc/cmdline
-    for KernelCommandLineOption in "${KernelCommandLineOptions[@]}"
-    do
-      if [[ $KernelCommandLineOption == vconsole.xkblayout=* ]]
-      then
-        XKBLAYOUT=${KernelCommandLineOption/vconsole.xkblayout=/}
-
-      elif [[ $KernelCommandLineOption == vconsole.xkbmodel=* ]]
-      then
-        XKBMODEL=${KernelCommandLineOption/vconsole.xkbmodel=/}
-
-      elif [[ $KernelCommandLineOption == vconsole.xkbvariant=* ]]
-      then
-        XKBVARIANT=${KernelCommandLineOption/vconsole.xkbvariant=/}
-
-      elif [[ $KernelCommandLineOption == vconsole.xkboptions=* ]]
-      then
-        XKBOPTIONS=${KernelCommandLineOption/vconsole.xkboptions=/}
-
-      fi
-    done
-
-    export XKB_DEFAULT_LAYOUT=$XKBLAYOUT
-    export XKB_DEFAULT_MODEL=$XKBMODEL
-    export XKB_DEFAULT_VARIANT=$XKBVARIANT
-    export XKB_DEFAULT_OPTIONS=$XKBOPTIONS
-
-    export WLR_BACKENDS=libinput,drm
-    export WLR_RENDERER_ALLOW_SOFTWARE=1
-    export WLR_RENDERER=pixman
-    export WLR_NO_HARDWARE_CURSORS=1
-    export WLR_LIBINPUT_NO_DEVICES=1
-
-    UvTTYAccessibleMode=0
-    if [[ -e "@sysconfdir@/vtty/accessiblemode" ]]
+    elif [[ $KernelCommandLineOption == vconsole.xkbvariant=* ]]
     then
-      UvTTYAccessibleMode=1
-    fi
-    if [[ -e "$HOME/.config/uvtty/accessiblemode" ]]
-    then
-      UvTTYAccessibleMode=1
-    fi
-    read -r -n 16385 -d $'\r' KernelCommandLine </proc/cmdline
-    if [[ $KernelCommandLine =~ ([[:space:]]|^)"uvttyaccessible"([[:space:]]|$) ]]
-    then
-      UvTTYAccessibleMode=1
-    fi
+      XKBVARIANT=${KernelCommandLineOption/vconsole.xkbvariant=/}
 
-    #boot option to disable accessible mode, in case if speech-dispatcher or fenrir fail to work.
-    if [[ $KernelCommandLine =~ ([[:space:]]|^)"nouvttyaccessible"([[:space:]]|$) ]]
+    elif [[ $KernelCommandLineOption == vconsole.xkboptions=* ]]
     then
-      UvTTYAccessibleMode=0
-    fi
-    #Some distributions might want these to be an optional dependency
-    if ! command -v speech-dispatcher > /dev/null 2>&1 || ! command -v fenrir > /dev/null 2>&1
-    then
-      UvTTYAccessibleMode=0
-    fi
+      XKBOPTIONS=${KernelCommandLineOption/vconsole.xkboptions=/}
 
-    while ! IsSessionActive
-    do
-      $SLEEPCMD 3
-    done
-
-    if [[ $UvTTYAccessibleMode == 1 ]]
-    then
-      @cagebinaryname@ -d -s -- \
-      foot --config="$FOOT_CONFIG_FILE" -- \
-      fenrir -e -o general#shell="@libexecdir@/uvtty/uvtty-fe-connect" &
-    else
-      @cagebinaryname@ -d -s -- \
-      foot --config="$FOOT_CONFIG_FILE" -- \
-      "@libexecdir@/uvtty/uvtty-fe-connect" &
-    fi
-    CAGEPID=$!
-
-    mkdir -p "$XDG_RUNTIME_DIR/uvtty/$UvTTYName"
-    echo $CAGEPID > "$XDG_RUNTIME_DIR/uvtty/$UvTTYName/cagepid" 2>/dev/null
-    if [[ -e /proc/$CAGEPID ]]
-    then
-      fg 1
-    fi
-
-    rm "$XDG_RUNTIME_DIR/uvtty/$UvTTYName/cagepid" &>/dev/null
-
-    if [[ ! -e "$XDG_RUNTIME_DIR/uvtty/$UvTTYName/socatproxy" ]]
-    then
-      #Force the backend proxy command loop to run so the bash trap detects the process exiting sooner
-      if [[ -e $XDG_RUNTIME_DIR/uvtty/$UvTTYName/ptycommandproxy ]]
-      then
-        echo "" > $XDG_RUNTIME_DIR/uvtty/$UvTTYName/ptycommandproxy
-      fi
-      exit
-    fi
-    $SLEEPCMD 1
-
-    ((AttemptItr++))
-
-    if [[ $AttemptItr -ge 5 ]]
-    then
-      LoopStartDelay=$(($EPOCHSECONDS - $LoopStartTime))
-      if [[ $LoopStartDelay -gt 60 ]]
-      then
-        AttemptItr=0
-        LoopStartTime=$EPOCHSECONDS
-      fi
     fi
   done
 
-  #If the loop breaks, something went wrong, abort the session
-  loginctl terminate-session $XDG_SESSION_ID
+  export XKB_DEFAULT_LAYOUT=$XKBLAYOUT
+  export XKB_DEFAULT_MODEL=$XKBMODEL
+  export XKB_DEFAULT_VARIANT=$XKBVARIANT
+  export XKB_DEFAULT_OPTIONS=$XKBOPTIONS
 
-  exit
+  export WLR_BACKENDS=libinput,drm
+  export WLR_RENDERER_ALLOW_SOFTWARE=1
+  export WLR_RENDERER=pixman
+  export WLR_NO_HARDWARE_CURSORS=1
+  export WLR_LIBINPUT_NO_DEVICES=1
+
+  UvTTYAccessibleMode=0
+  if [[ -e "@sysconfdir@/vtty/accessiblemode" ]]
+  then
+    UvTTYAccessibleMode=1
+  fi
+  if [[ -e "$HOME/.config/uvtty/accessiblemode" ]]
+  then
+    UvTTYAccessibleMode=1
+  fi
+  read -r -n 16385 -d $'\r' KernelCommandLine </proc/cmdline
+  if [[ $KernelCommandLine =~ ([[:space:]]|^)"uvttyaccessible"([[:space:]]|$) ]]
+  then
+    UvTTYAccessibleMode=1
+  fi
+
+  #boot option to disable accessible mode, in case if speech-dispatcher or fenrir fail to work.
+  if [[ $KernelCommandLine =~ ([[:space:]]|^)"nouvttyaccessible"([[:space:]]|$) ]]
+  then
+    UvTTYAccessibleMode=0
+  fi
+  #Some distributions might want these to be an optional dependency
+  if ! command -v speech-dispatcher > /dev/null 2>&1 || ! command -v fenrir > /dev/null 2>&1
+  then
+    UvTTYAccessibleMode=0
+  fi
+
+  while ! IsSessionActive
+  do
+    $SLEEPCMD 3
+  done
+
+  if [[ $UvTTYAccessibleMode == 1 ]]
+  then
+    @cagebinaryname@ -d -s -- \
+    foot --config="$FOOT_CONFIG_FILE" -- \
+    fenrir -e -o general#shell="@libexecdir@/uvtty/uvtty-fe-connect" &
+  else
+    @cagebinaryname@ -d -s -- \
+    foot --config="$FOOT_CONFIG_FILE" -- \
+    "@libexecdir@/uvtty/uvtty-fe-connect" &
+  fi
+  CAGEPID=$!
+
+  wait $CAGEPID
+
+  ReturnCode=$?
+
+  #SIGHUP and SIGTERM are sent by systemd when shutting down the service, don't treat those as failures
+  if [[ $ReturnCode != 0 && $ReturnCode != 129 && $ReturnCode != 143 ]]
+  then
+    systemd-notify ERRNO=1
+  else
+    ReturnCode=0
+  fi
+
+  exit $ReturnCode
 }
 
 UvTTYFrontendMain "$@"

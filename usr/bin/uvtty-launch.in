@@ -146,7 +146,7 @@ function SessionCheck
     CardsInUse=$?
 
     #Exit if the child process already quit, and the inhibit file was already removed
-    if [[ ! -e "$XDG_RUNTIME_DIR/uvtty/$UvTTYName/uvttysuspend" ]]
+    if [[ ! -e "$XDG_RUNTIME_DIR/uvtty/$UvTTYName/uvttylaunchinhibit" ]]
     then
       return
     fi
@@ -155,7 +155,7 @@ function SessionCheck
     if [[ $CardsInUse == 0 ]]
     then
       echo "uvtty-launch: There are no processes or no longer any processes that have any display devices open. It is likely that a display server was not run, or the display server quit. Will now uninhibit cage."
-      rm "$XDG_RUNTIME_DIR/uvtty/$UvTTYName/uvttysuspend"
+      rm "$XDG_RUNTIME_DIR/uvtty/$UvTTYName/uvttylaunchinhibit"
     fi
   done
 }
@@ -202,20 +202,6 @@ function UvTTYLaunchMain
     exit 1
   fi
 
-  if [[ ! -e "$XDG_RUNTIME_DIR/uvtty/$UvTTYName/cagepid" ]]
-  then
-    echo "uvtty-launch: Cage does not appear to be running for $UvTTYName , perhaps cage is already suspended?"
-    exit 1
-  fi
-
-  CAGEPID=$(cat "$XDG_RUNTIME_DIR/uvtty/$UvTTYName/cagepid")
-
-  if [[ ! -e /proc/$CAGEPID ]]
-  then
-    echo "uvtty-launch: cage is not running."
-    exit
-  fi
-
   if [[ -z $1 ]]
   then
    HelpText
@@ -254,30 +240,19 @@ function UvTTYLaunchMain
     exit 1
   fi
 
-  echo > "$XDG_RUNTIME_DIR/uvtty/$UvTTYName/uvttysuspend"
+  touch "$XDG_RUNTIME_DIR/uvtty/$UvTTYName/uvttylaunchinhibit"
   SessionCheck &
 
   #Wait before ending cage, so key press of "enter" isn't held down when the command is run
   $SLEEPCMD .3
 
-  kill -9 $CAGEPID
-
-  #Wait for the cage process to end
-  if [[ -e /proc/$CAGEPID ]]
-  then
-    while [[ -e /proc/$CAGEPID ]]
-    do
-      $SLEEPCMD 1
-    done
-  fi
+  systemctl --user stop uvtty-frontend@"$UvTTYName".service
 
   socat -U file:/dev/null unix-connect:"$XDG_RUNTIME_DIR/uvtty/$UvTTYName/socatproxy" &
   SOCATPID=$!
 
   #launch the program
-  "$@" &
-  echo -n $! > "$XDG_RUNTIME_DIR/uvtty/$UvTTYName/uvttysuspend"
-  fg 3
+  "$@"
   CommandResult=$?
 
   if [[ $InhibitAfterQuit == 1 ]]
@@ -286,10 +261,12 @@ function UvTTYLaunchMain
   fi
 
   kill -9 $SOCATPID
-  if [[ -e "$XDG_RUNTIME_DIR/uvtty/$UvTTYName/uvttysuspend" ]]
+  if [[ -e "$XDG_RUNTIME_DIR/uvtty/$UvTTYName/uvttylaunchinhibit" ]]
   then
-    rm "$XDG_RUNTIME_DIR/uvtty/$UvTTYName/uvttysuspend"
+    rm "$XDG_RUNTIME_DIR/uvtty/$UvTTYName/uvttylaunchinhibit"
   fi
+  systemctl --user reset-failed uvtty-frontend@"$UvTTYName".service
+  systemctl --user start uvtty-frontend@"$UvTTYName".service
 
   exit $CommandResult
 }
